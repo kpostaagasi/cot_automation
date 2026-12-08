@@ -1,6 +1,6 @@
-"""Haftalık COT raporu, onaylı gönderim.
-  python send_weekly.py prepare  -> raporu üretir, out/ klasörüne yazar, önizlemeyi SADECE SMTP_USER'a yollar
-  python send_weekly.py send     -> out/ içindeki onaylanmış paketi ekibe yollar (yeniden üretmez)
+"""Haftalık COT raporu.
+  python send_weekly.py prepare  -> raporu üretir, out/ klasörüne yazar (mail atmaz)
+  python send_weekly.py send     -> out/ içindeki raporu ekibe yollar (yeniden üretmez)
 Ortam: SMTP_USER, SMTP_PASS (Gmail App Password), MAIL_TO (virgülle), MAIL_CC (opsiyonel)
 """
 import os, sys, ssl, smtplib, datetime as dt, traceback
@@ -58,7 +58,7 @@ def prepare():
         print(f"ATLANDI: {msg}")            # public log: çıkış kodu 1'in nedeni görünsün
         print(f"::warning::{msg}")          # Actions ek açıklaması
         send([USER], "[UYARI] CFTC COT verisi güncel değil", msg, msg, attach=fname)
-        sys.exit(1)  # onay adımı hiç açılmaz
+        sys.exit(1)  # gönderim adımı çalışmaz
 
     tbl = row(["Sınıf", "Kontrat", "Net Z", "OI Z", "Net kontrat", "Notional"], True)
     for t, n, c, nz, oz, net, notl in s["anomalies"]:
@@ -86,18 +86,13 @@ Notional: Yahoo Finance canlı fiyat, tahviller par. Grafik arka planı: FRED CM
     json.dump({"subject": subject, "html": html, "text": text, "pdf": os.path.basename(fname),
                "inline": [os.path.basename(p) for p in charts]},
               open(os.path.join(OUT, "mail.json"), "w", encoding="utf-8"), ensure_ascii=False)
-    run_url = os.environ.get("RUN_URL", "")
-    banner = f"""<div style="background:#FFF5F5;border:1px solid #BC1324;padding:10px;margin-bottom:12px;font-family:Arial">
-<b>ONAY BEKLİYOR.</b> Bu mail henüz ekibe gitmedi. Alıcılar: {", ".join(TO)}{(" | CC: " + ", ".join(CC)) if CC else ""}<br>
-Göndermek için: <a href="{run_url}">"2 - COT Ekibe Gönder (ONAY)"</a> &gt; Run workflow. Göndermeyeceksen hiçbir şey yapmana gerek yok.</div>"""
-    send([USER], "[ONAY BEKLİYOR] " + subject, banner + html, "ONAY BEKLİYOR\n" + run_url + "\n\n" + text, attach=fname, inline=charts)
-    print("Önizleme gönderildi (SMTP_USER)")  # public log: adres yazdırma
+    print("Rapor hazırlandı: " + os.path.basename(fname))
 
-def send_approved():
+def send_team():
     p = json.load(open(os.path.join(OUT, "mail.json"), encoding="utf-8"))
     inline = [os.path.join(OUT, f) for f in p.get("inline", [])]  # eksikse open() hata versin: kırık görsel gitmesin
     send(TO, p["subject"], p["html"], p["text"], attach=os.path.join(OUT, p["pdf"]), cc=CC, inline=inline)
     print(f"Ekibe gönderildi: {len(TO)} alıcı, {len(CC)} CC")  # public log: adres yazdırma
 
 if __name__ == "__main__":
-    {"prepare": prepare, "send": send_approved}[sys.argv[1]]()
+    {"prepare": prepare, "send": send_team}[sys.argv[1]]()
